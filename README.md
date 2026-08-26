@@ -1,22 +1,87 @@
 # Gather Wave Notifier
 
 A small Node.js service that connects to a Gather space and posts a Telegram
-message whenever a player is waved at. Waves aimed at a chosen person are sent
-with sound; every other wave is posted silently.
+message whenever someone tries to get your attention there.
 
 Built on the [Gather game client](http://gather-game-client-docs.s3-website-us-west-2.amazonaws.com/index.html).
 
 ## How it works
 
 The service connects to a Gather space as a headless API client and listens for
-`playerWaves` events. For each wave it resolves who was waved at and posts to
-Telegram:
+the events that mean "someone wants you". It resolves the person named by
+`OWNER_NAME` to their player id and notifies only when that person is the
+target:
 
-- Wave aimed at `OWNER_NAME` → message with a notification (sound).
-- Any other wave → message sent silently (`disable_notification`).
+- `playerWaves` - someone waves at you.
+- `playerHighFives` - someone high-fives you.
+- `playerRings` - someone rings you.
+- `playerEntersWhisperV2` - someone starts a whisper with you.
+- `playerSpotlights` - someone spotlights you.
+- `playerSetsFollowTarget` - someone starts following you.
+- `playerChats` - a direct message to you, or a message whose text contains
+  your name (a mention).
 
-It reports every wave in the space, not only the owner's, so a busy space
-produces a steady stream of silent messages.
+Everything else in the space is ignored. Repeats of the same event kind from the
+same person collapse for `NOTIFY_COOLDOWN_MS` (default 20s) so a burst of rings
+is one Telegram message, not ten.
+
+Every event that is seen is written to `logs/app.log` whether or not it triggers
+a notification. Set `DEBUG_EVENTS=1` to additionally log other attention-shaped
+events (raised hands, emotes, object triggers, door access requests) without
+notifying - useful for identifying anything still missing.
+
+## Presence (verified 2026-08-26)
+
+Notifications only exist while you are present in the space: a wave or ring is
+aimed at a player, so if you are logged out nobody can even send one. That makes
+"stay present" the real problem, not "listen harder".
+
+`presence-test.js` verified that a headless SDK client can hold that presence.
+Run it with `make presence-test` (or `make presence-dry` to connect and list
+maps without entering). What it established:
+
+- `game.enter()` puts your own account into the space - same uid, one avatar,
+  visible to everyone else.
+- A browser session and the bot socket **coexist**; neither kicks the other.
+- Closing the browser does **not** remove the player. The bot socket keeps the
+  presence alive on its own.
+- Attention events (wave, ring, whisper, chat) reach the bot socket while it is
+  the only connection holding the player.
+- The account name is authoritative: a `name` passed to `enter()` is overwritten
+  by the server within ~30s, so do not pass one.
+
+Consequence: a headless presence toggle is enough - no headless Chromium, and no
+iOS app needed just to stay online. That toggle is what the Telegram commands
+below drive.
+
+## Telegram control
+
+The bot is also the control plane, over long polling - no public URL or inbound
+port, so it works behind NAT. Commands are accepted only from `TG_CHAT_ID`, and
+additionally only from `TG_USER_ID` when that is set (worth setting if the chat
+is a group: anyone who finds the bot could otherwise drive your presence).
+
+```
+/on [2h]    turn presence on (no duration = until the schedule would flip)
+/off [2h]   turn presence off
+/auto       drop the manual override, follow the schedule again
+/status     presence, schedule, next flip, who is in the space
+/hours 09:30-18:30 [mon-fri]    set the work-hours window; /hours off disables it
+/who        who is in the space right now
+/help       the list above
+```
+
+Presence is decided as: a manual override if one is active, otherwise the
+work-hours window (default 09:30-18:30 Mon-Fri, `TZ_NAME`). A manual `/on` or
+`/off` without a duration expires at the next schedule boundary, so a one-off
+never silently becomes permanent.
+
+The desired state lives in `data/state.json` (mounted volume), so a restart
+resumes what you set instead of quietly reverting to off - and the service posts
+a startup message saying which state it came back in.
+
+Only one process may poll a given bot token. Running `node main.js` locally while
+the container is up makes Telegram return 409 conflicts; stop one of them.
 
 ## Prerequisites
 
@@ -28,7 +93,7 @@ container.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill it in file in the project root with these five values:
+Copy `.env.example` to `.env` and fill it in file in the project root:
 
 ```
 API_KEY=your_gather_api_key
@@ -36,6 +101,10 @@ SPACE_ID=xxxxxxxxxxxxxxxx\your-space-name
 OWNER_NAME=Display Name To Watch
 TG_BOT_TOKEN=123456:ABC...
 TG_CHAT_ID=-1001234567890
+
+# optional
+NOTIFY_COOLDOWN_MS=20000   # per person+event dedupe window
+DEBUG_EVENTS=0             # 1 = log extra events for discovery
 ```
 
 Never commit `.env`. It is already listed in `.gitignore` and `.dockerignore`,
@@ -100,6 +169,8 @@ should arrive silently.
 | `make ps`      | Show container status                                   |
 | `make build`   | Rebuild the image only                                  |
 | `make enable`  | One-time: enable the Docker daemon on boot (needs sudo) |
+| `make presence-dry`  | Connect only: list maps and who is online, never enter |
+| `make presence-test` | Enter the space by hand to re-verify presence behaviour |
 
 ## Notes
 

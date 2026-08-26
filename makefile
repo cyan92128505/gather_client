@@ -2,7 +2,7 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down restart logs ps build enable
+.PHONY: help up down restart logs ps build enable presence-dry presence-test
 
 help:
 	@echo "Targets:"
@@ -13,6 +13,9 @@ help:
 	@echo "  make ps       show status"
 	@echo "  make build    rebuild image only"
 	@echo "  make enable   one-time: make dockerd start on boot (needs sudo)"
+	@echo ""
+	@echo "  make presence-dry   connect only, list maps and who is online"
+	@echo "  make presence-test  step 1 check: actually enter the space (visible to others)"
 
 up:
 	$(COMPOSE) up -d --build
@@ -34,3 +37,9 @@ build:
 
 enable:
 	sudo systemctl enable --now docker
+
+presence-dry:
+	DRY_RUN=1 node presence-test.js
+
+presence-test:
+	node presence-test.js

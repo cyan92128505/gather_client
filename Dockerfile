@@ -9,6 +9,9 @@ RUN npm ci --omit=dev
 
 COPY . .
 
+# State dir for the presence on/off setting, owned by the unprivileged user.
+RUN mkdir -p /app/data /app/logs && chown -R node:node /app/data /app/logs
+
 # Don't run as root.
 USER node
 
