@@ -164,8 +164,12 @@ function main() {
     const actor = context.player?.name?.trim() || nameOf(context.playerId) || "(unknown)";
     if (!targetId) return;                                // clearing the target
     log(`[follow] ${actor} -> ${nameOf(targetId) || targetId}`);
-    if (!isOwnerUid(targetId)) return;
-    notify("follow", actor, `${actor} 在 Gather 開始跟隨你(${OWNER_NAME})`);
+    if (!isOwnerUid(actor)) return;
+    notify(
+      "follow",
+      targetId,
+      `${OWNER_NAME} 在 Gather 開始跟隨(${targetId})`,
+    );
   });
 
   // The ring event carries only the ringer: the server delivers it to the
