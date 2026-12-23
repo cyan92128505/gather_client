@@ -4,6 +4,7 @@ const { loadEnvFile } = require("node:process");
 const { Game } = require("@gathertown/gather-game-client");
 const { sendTelegram, startCommandPolling, setCommandMenu } = require("./telegram");
 const { Presence } = require("./presence");
+const { startMeetingLog } = require("./meeting");
 const schedule = require("./schedule");
 const stateStore = require("./state");
 
@@ -208,6 +209,15 @@ function main() {
     spaceId: SPACE_ID,
     ownerName: OWNER_NAME,
     mapOverride: process.env.ENTER_MAP,
+    log,
+  });
+
+  startMeetingLog({
+    game,
+    getPresenceGame: () => presence.game,
+    ownerName: OWNER_NAME,
+    logDir: LOG_DIR,
+    timeZone: schedule.TZ,
     log,
   });
 
