@@ -4,8 +4,8 @@
 //
 // Read-only: it never sends anything to the space and never notifies. It only
 // appends a line to logs/meeting.jsonl when the owner's conversation state, map
-// or private area (nook) changes, or when the set of people in that area changes
-// while in a conversation.
+// or private area (nook) changes, when the set of people in that area changes
+// while in a conversation, and once at the start of each local day.
 //
 // inConversation is set by the owner's own browser/app client while a call is
 // active; the headless presence socket never sets it, so a line with
@@ -22,6 +22,7 @@ function startMeetingLog({ game, getPresenceGame, ownerName, logDir, timeZone, l
   const ownerLc = ownerName.trim().toLowerCase();
   let lastKey = null;
   let lastWith = "";
+  let lastDay = null;
 
   // Local timestamp with offset in the configured zone (the container itself runs in UTC)
   const fmt = new Intl.DateTimeFormat("sv-SE", {
@@ -87,10 +88,15 @@ function startMeetingLog({ game, getPresenceGame, ownerName, logDir, timeZone, l
       const withList = me && state.inConversation ? companions(me, found.uid, nook) : [];
       const withKey = withList.join("|");
 
-      if (key === lastKey && withKey === lastWith) return;
+      // also write once at the first sample of each local day, so a reader can tell
+      // the log was running all day and no meeting before the first change was missed
+      const ts = stamp();
+      const day = ts.slice(0, 10);
+      if (key === lastKey && withKey === lastWith && day === lastDay) return;
       lastKey = key;
       lastWith = withKey;
-      const line = { ts: stamp(), ...state };
+      lastDay = day;
+      const line = { ts, ...state };
       if (me) Object.assign(line, { x: me.x, y: me.y });
       if (withList.length) line.with = withList;
       fs.appendFileSync(file, JSON.stringify(line) + "\n");
