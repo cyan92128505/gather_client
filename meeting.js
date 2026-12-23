@@ -7,9 +7,13 @@
 // or private area (nook) changes, when the set of people in that area changes
 // while in a conversation, and once at the start of each local day.
 //
-// inConversation is set by the owner's own browser/app client while a call is
-// active; the headless presence socket never sets it, so a line with
-// inConversation=true always means a real call.
+// A meeting shows up as isAlone=false: Gather connects your audio and video to
+// someone. inConversation is still recorded but current Gather clients never
+// set it (always false for every player in the space), so readers should not
+// rely on it.
+//
+// While not alone, the line also lists who is with you: the people in the same
+// private area (nook), or within a few tiles when none of them shares it.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -59,15 +63,15 @@ function startMeetingLog({ game, getPresenceGame, ownerName, logDir, timeZone, l
   }
 
   function companions(me, myUid, nook) {
-    const names = [];
+    const sameNook = [];
+    const nearby = [];
     for (const [uid, p] of Object.entries(game.players || {})) {
       if (uid === myUid || !p?.name || p.map !== me.map) continue;
-      const together = nook
-        ? nookAt(p.map, p.x, p.y)?.id === nook.id
-        : Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y)) <= NEARBY_TILES;
-      if (together) names.push(p.name.trim());
+      if (nook && nookAt(p.map, p.x, p.y)?.id === nook.id) sameNook.push(p.name.trim());
+      if (Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y)) <= NEARBY_TILES) nearby.push(p.name.trim());
     }
-    return names.sort();
+    // someone visiting your desk may stand just outside its area
+    return (sameNook.length ? sameNook : nearby).sort();
   }
 
   function tick() {
@@ -85,7 +89,8 @@ function startMeetingLog({ game, getPresenceGame, ownerName, logDir, timeZone, l
           }
         : { online: false };
       const key = JSON.stringify(state);
-      const withList = me && state.inConversation ? companions(me, found.uid, nook) : [];
+      const together = me && (state.inConversation || !state.isAlone);
+      const withList = together ? companions(me, found.uid, nook) : [];
       const withKey = withList.join("|");
 
       // also write once at the first sample of each local day, so a reader can tell
