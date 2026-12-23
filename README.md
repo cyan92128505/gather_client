@@ -7,7 +7,8 @@ Talks to Gather through `gather.js`, a small client written for this project in
 place of the official `@gathertown/gather-game-client` (whose last release,
 43.0.1, dates from 2023 and pulls in dependencies with known vulnerabilities).
 It speaks the same protocol: `proto/events.proto` is copied unchanged from
-`@gathertown/gather-game-common` 35.0.1, and the connection steps are described
+`@gathertown/gather-game-common` 35.0.1 under its ISC license (see
+`proto/LICENSE`), and the connection steps are described
 at the top of `gather.js`. It subscribes only to the events this service uses,
 so it does not download map objects or collision data.
 
