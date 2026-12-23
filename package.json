@@ -10,6 +10,6 @@
     "start": "node main.js"
   },
   "dependencies": {
-    "@gathertown/gather-game-client": "^43.0.1"
+    "protobufjs": "^8.8.1"
   }
 }

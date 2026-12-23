@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadEnvFile } = require("node:process");
-const { Game } = require("@gathertown/gather-game-client");
+const { Game } = require("./gather");
 const { sendTelegram, startCommandPolling, setCommandMenu } = require("./telegram");
 const { Presence } = require("./presence");
 const { startMeetingLog } = require("./meeting");

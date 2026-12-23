@@ -3,7 +3,13 @@
 A small Node.js service that connects to a Gather space and posts a Telegram
 message whenever someone tries to get your attention there.
 
-Built on the [Gather game client](http://gather-game-client-docs.s3-website-us-west-2.amazonaws.com/index.html).
+Talks to Gather through `gather.js`, a small client written for this project in
+place of the official `@gathertown/gather-game-client` (whose last release,
+43.0.1, dates from 2023 and pulls in dependencies with known vulnerabilities).
+It speaks the same protocol: `proto/events.proto` is copied unchanged from
+`@gathertown/gather-game-common` 35.0.1, and the connection steps are described
+at the top of `gather.js`. It subscribes only to the events this service uses,
+so it does not download map objects or collision data.
 
 ## How it works
 

@@ -5,7 +5,7 @@
 // without kicking each other, and closing the browser leaves this socket holding
 // the player on its own.
 
-const { Game } = require("@gathertown/gather-game-client");
+const { Game } = require("./gather");
 
 class Presence {
   constructor({ apiKey, spaceId, ownerName, mapOverride, log }) {

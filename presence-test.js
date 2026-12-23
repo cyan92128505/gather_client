@@ -12,7 +12,7 @@
 //   [4] then open Gather in Safari yourself -> watch what the kick looks like
 
 const { loadEnvFile } = require("node:process");
-const { Game } = require("@gathertown/gather-game-client");
+const { Game } = require("./gather");
 
 try {
   loadEnvFile(".env");
