@@ -23,8 +23,10 @@ target:
 - `playerHighFives` - someone high-fives you.
 - `playerRings` - someone rings you.
 - `playerEntersWhisperV2` - someone starts a whisper with you.
-- `playerSpotlights` - someone spotlights you.
+- `playerSpotlights` - you are put in the spotlight (the event is a per-player
+  on/off state, replayed on connect; only a switch to on is reported).
 - `playerSetsFollowTarget` - someone starts following you.
+- `playerRequestsToLead` - someone asks you to follow them.
 - `playerChats` - a direct message to you, or a message whose text contains
   your name (a mention).
 

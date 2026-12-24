@@ -151,26 +151,37 @@ function main() {
     notify("whisper", actor, `${actor} 在 Gather 開始對你(${OWNER_NAME})私語(whisper)`);
   });
 
-  game.subscribeToEvent("playerSpotlights", (data) => {
-    const { spotlightedBy, spotlighted } = data.playerSpotlights;
-    const targetId = uidOfEncId(spotlighted);
-    const actor = nameOf(uidOfEncId(spotlightedBy)) || "(unknown)";
-    log(`[spotlight] ${actor} -> ${nameOf(targetId) || targetId}`);
+  // Every player's spotlight state is replayed on connect and rebroadcast as
+  // players come and go: encId is the player, spotlighted is an on/off flag
+  // (spotlightedBy is a legacy field that just repeats encId). Only a switch
+  // to on after the initial sync is worth a line or a message.
+  game.subscribeToEvent("playerSpotlights", (data, context) => {
+    if (!data.playerSpotlights.spotlighted || !game.synced) return;
+    const targetId = context.playerId;
+    log(`[spotlight] ${nameOf(targetId) || targetId}`);
     if (!isOwnerUid(targetId)) return;
-    notify("spotlight", actor, `${actor} 在 Gather 把你(${OWNER_NAME})設為 spotlight`);
+    notify("spotlight", targetId, `你(${OWNER_NAME})在 Gather 被設為 spotlight`);
   });
 
+  // followTarget is the uid being followed; "" means the player stopped
+  // following. The connect replay is skipped so a reconnect does not repeat
+  // a message about someone who was already following you.
   game.subscribeToEvent("playerSetsFollowTarget", (data, context) => {
     const targetId = data.playerSetsFollowTarget.followTarget;
+    if (!targetId || !game.synced) return;
     const actor = context.player?.name?.trim() || nameOf(context.playerId) || "(unknown)";
-    if (!targetId) return;                                // clearing the target
     log(`[follow] ${actor} -> ${nameOf(targetId) || targetId}`);
-    if (!isOwnerUid(actor)) return;
-    notify(
-      "follow",
-      targetId,
-      `${OWNER_NAME} 在 Gather 開始跟隨(${targetId})`,
-    );
+    if (!isOwnerUid(targetId) || isOwnerUid(context.playerId)) return;
+    notify("follow", actor, `${actor} 在 Gather 開始跟隨你(${OWNER_NAME})`);
+  });
+
+  // "Request to lead": someone asks you to follow them. Like a ring, the event
+  // carries only the requester and the server delivers it to the person asked.
+  game.subscribeToEvent("playerRequestsToLead", (data, context) => {
+    if (isOwnerUid(context.playerId)) return;             // your own request echoing back
+    const actor = context.player?.name?.trim() || nameOf(context.playerId) || "(unknown)";
+    log(`[lead] ${actor}`);
+    notify("lead", actor, `${actor} 在 Gather 請你(${OWNER_NAME})跟隨他`);
   });
 
   // The ring event carries only the ringer: the server delivers it to the
@@ -409,7 +420,6 @@ function main() {
   if (DEBUG_EVENTS) {
     const watched = [
       "playerNotifies",
-      "playerRequestsToLead",
       "playerShootsConfetti",
       "playerSetsEmoteV2",
       "playerSetsTextStatus",
